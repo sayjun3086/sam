@@ -1,0 +1,139 @@
+ 
+
+<!-- ========================================================================= -->
+<!-- index.html (GitHub 정적 호스팅용 SPA 메인 프레임워크 + PWA 설치 통합 화면) -->
+<!-- ========================================================================= -->
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>클라우드</title>
+  <base target="_self">
+  <link rel="manifest" href="manifest.json">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+  <!-- [수정] GAS LibBase_spa.FN_file_include 대신 공용 저장소 정적 CSS 파일 로드 -->
+  <link rel="stylesheet" href="https://comm.scahs.kr/LibBase_spa.css">
+
+  <!-- [추가] 기존 github_index.txt의 PWA 바로가기 설치 모달 전용 스타일 유지 -->
+  <style>
+    /* 팝업 모달 공통 배경 */
+    .modal-overlay { 
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+      background: rgba(0,0,0,0.5); z-index: 99999; display: none; 
+      justify-content: center; align-items: center; padding: 20px; 
+      box-sizing: border-box; backdrop-filter: blur(3px); font-family: sans-serif; 
+    }
+
+    /* 모달 본체 박스 */
+    .modal-content { 
+      background: white; padding: 30px; border-radius: 20px; max-width: 420px; width: 100%;       
+      box-sizing: border-box; text-align: center; line-height: 1.6; font-size: 15px; color: #333; 
+      box-shadow: 0 15px 35px rgba(0,0,0,0.2); animation: modalFadeIn 0.3s ease-out; 
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-content b { color: #4A90E2; }
+    .modal-btn { display: block; width: 100%; margin-top: 12px; padding: 14px; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 15px; transition: background 0.2s; }
+    .action-btn { background: #4A90E2; color: white; }
+    .action-btn:hover { background: #357ABD; }
+    .close-btn { background: #e9ecef; color: #495057; margin-top: 8px; }
+    .close-btn:hover { background: #dee2e6; }
+  </style>
+
+  <!-- [추가] 학교별 환경설정 스크립트(OOOO.js) 로드 -->
+  <script src="SCA_BASE.js"></script>
+</head>
+<body>
+
+  <!-- [추가] 기존 github_index.txt의 PWA 앱/바로가기 설치 안내 모달 2종 통합 -->
+  <div id="install-banner" class="modal-overlay">
+    <div class="modal-content">
+      <p id="banner-text" style="margin: 0 0 20px 0; font-size: 16px;"></p>
+      <button id="install-btn" class="modal-btn action-btn">지금 설치하기</button>
+      <button class="modal-btn close-btn" onclick="document.getElementById('install-banner').style.display='none'">다음에 하기</button>
+    </div>
+  </div>
+
+  <div id="manual-guide-modal" class="modal-overlay">
+    <div class="modal-content">
+      <p id="guideMessage" style="margin: 0; text-align: left;"></p>
+      <button class="modal-btn close-btn" onclick="document.getElementById('manual-guide-modal').style.display='none'">확인 후 닫기</button>
+    </div>
+  </div>
+
+  <header class="top-biz-header">
+    <div class="header-container">
+      <!-- [수정] GAS 템플릿(CFG.schoolName) 대신 JS로 즉시 바인딩하기 위해 id="headerSchoolName" 부여 -->
+      <div class="header-logo"><span id="headerSchoolName"></span> <span style="font-weight: 400; opacity: 0.7;">CLOUD SERVICE</span></div>
+    </div>
+  </header>
+
+  <nav id="dynamicMenuBar" class="win-toolbar"></nav>
+
+  <div id="screen-overlay" class="screen-overlay active">
+    <div class="spinner2"></div>
+  </div>
+
+
+  <div id="customErrorModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10001;">
+      <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 25px; border-radius: 8px; text-align: center; min-width: 300px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);">
+          <p id="errorMessage" style="margin: 20px 0; font-size: 16px; line-height: 1.5;"></p>
+          <div id="modalButtons">
+              <button id="modalConfirmBtn" style="width: 120px; background: #34495e; color: white; border: none; padding: 10px 25px; border-radius: 4px; cursor: pointer; transition: 0.2s;">확인</button>
+              <button id="modalCancelBtn" style="width: 120px; background: #bdc3c7; color: black; border: none; padding: 10px 25px; border-radius: 4px; cursor: pointer; display: none; transition: 0.2s;">취소</button>
+          </div>
+      </div>
+  </div>
+
+  <div class="info-wrapper">
+    <div id="info-bar_1" class="info-bar">
+      <span class="user-name">👤 환영합니다.</span>
+      <div class="btn-group-tree">
+        <button class="btn-tree w-a9" onclick="navigateTo(APP_STATE.portalCode)">포털홈가기</button>
+        <button class="btn-tree w-b1" onclick="requestInstallModal()">바로가기앱설치</button>
+      </div>
+    </div>
+    
+    <div id="info-bar_2" class="info-bar" style="display: none;">
+      <span class="user-name" id="loggedInUserName">👤 방문자님 반갑습니다.</span>
+      <div class="btn-group-tree">
+        <a class="btn-tree w-a7" onclick="navigateTo(APP_STATE.mainmenuCode);" style="cursor: pointer;">메인메뉴</a>
+        <a class="btn-logout w-a7" onclick="handleSpaLogout();" style="cursor: pointer;">로그아웃</a>
+      </div>
+    </div>
+
+    <div id="gongContainer" style="display: none;">
+      <table class="gong-table" id="gongTable">
+        <thead id="gongHead"></thead>
+        <tbody id="gongBody"></tbody>
+      </table>
+    </div>
+  </div>    
+
+  <div class="main-wrapper">
+    <div id="spa-app-container">
+      <div class="title-area">
+        <h2 class="page-title" id="pageTitleText">클라우드 포털</h2>
+      </div>
+      <div id="spa-module-content"></div>
+    </div>
+  </div>
+
+  <div class="copyright-wrapper">
+    <!-- [수정] GAS 템플릿(CFG.copyRight) 대신 JS로 즉시 바인딩하기 위해 id="footerCopyright" 부여 -->
+    <span id="footerCopyright"></span>
+  </div>  
+
+  <!-- [수정] 공용 저장소 SPA 코어 스크립트 로드 -->
+  <script src="https://comm.scahs.kr/spa-core.js"></script>
+
+</body>
+</html>
+
+
